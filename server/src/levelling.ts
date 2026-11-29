@@ -124,6 +124,9 @@ const TIER_BREAKS = [150, 225];
 // The route stops when a point would cost this many times the dearest so far:
 // that only happens when the sensible recipes cannot be supplied.
 const PRICE_JUMP = 10;
+// The dearest point counts as at least this, so near-free early points (Mote of
+// Magic at a few copper) do not make the next ordinary recipe look like a jump.
+const JUMP_FLOOR = 10000; // 1 gold
 // Early stopping points are priced at multiples of this within a step.
 const STOP_EVERY = 5;
 
@@ -287,7 +290,7 @@ export function planLevelling(
         if (net < (best?.net ?? Infinity)) best = { recipe, crafts, cost, net };
       }
       if (!best) break; // nothing can be crafted for this point
-      if (dearest > 0 && best.cost > PRICE_JUMP * dearest) {
+      if (dearest > 0 && best.cost > PRICE_JUMP * Math.max(dearest, JUMP_FLOOR)) {
         tooDear = true;
         break;
       }

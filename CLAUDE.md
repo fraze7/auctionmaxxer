@@ -29,7 +29,7 @@ Server modules: `collector`/`job`/`scheduler` (fetch and store snapshots),
 ## Commands
 
 ```bash
-cd server && npm test          # node:test via tsx; 264 tests
+cd server && npm test          # node:test via tsx; 265 tests
 cd server && npx tsc --noEmit
 cd web && npm run build        # tsc -b && vite build
 cd web && npm run lint         # oxlint; a few known warnings
@@ -123,7 +123,9 @@ steps. The item page's back link returns to the tab you came from.
 - A reagent the profession can craft (grinding stones, bolts, leather) is
   priced from its own inputs unless buying is cheaper. One level deep.
 - The route stops when a point would cost over ten times the dearest so far
-  (`PRICE_JUMP`). A flat chance cutoff was tested and breaks every route.
+  (`PRICE_JUMP`), counting the dearest as at least 1g (`JUMP_FLOOR`; added
+  29 Nov 2026, when Mote of Magic at a few copper stopped Enchanting at 25).
+  A flat chance cutoff was tested and breaks every route.
 - `Profession.helper` + `withHelper`: the "I have Mining" option prices bars
   from ore for Blacksmithing and Engineering (`professions/mining.ts`).
 - Each step carries `stops`: its cost if it ended early, every five points.

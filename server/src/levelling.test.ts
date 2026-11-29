@@ -250,13 +250,19 @@ describe("planLevelling", () => {
   });
 
   it("stops when the only recipe left costs far more per point", () => {
-    // Herb A runs out after 11 points. Late could carry on, at 2,000c a herb.
-    const plan = planLevelling(TEST, market({ 1: [[10, 12]], 2: [[2000, 1000]] }), 1, 20);
+    // Herb A runs out after 11 points. Late could carry on, at 10g a herb.
+    const plan = planLevelling(TEST, market({ 1: [[10, 12]], 2: [[100_000, 1000]] }), 1, 20);
     assert.deepEqual([plan.reached, plan.complete, plan.tooDear], [12, false, true]);
     assert.deepEqual(
       plan.steps.map((s) => s.recipeName),
       ["Early"],
     );
+  });
+
+  it("does not stop when cheap early points make an ordinary price look like a jump", () => {
+    // Enchanting on 29 Nov 2026: Mote of Magic at a few copper, then a normal recipe.
+    const plan = planLevelling(TEST, market({ 1: [[1, 12]], 2: [[500, 1000]] }), 1, 20);
+    assert.deepEqual([plan.reached, plan.complete, plan.tooDear], [20, true, false]);
   });
 
   it("groups an alternating maker and user into two steps", () => {
