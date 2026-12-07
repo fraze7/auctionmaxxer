@@ -184,7 +184,52 @@ describe("nodeStats", () => {
       visits: 0,
       lastVisitAt: null,
       nodes: [],
+      zoneRates: [],
     });
+  });
+
+  it("times runs of visits per zone and gives gold per hour", async () => {
+    const db = await pricedDb();
+    const T = 1_800_100_000;
+    const at = (t: number, zone: string, loot: Loot) => visit("Rich Thorium Vein", loot, { t: T + t, lastT: T + t + 10, zone });
+    const ore: Loot = [[ORE, "Thorium Ore", 4]]; // 380c after the cut
+    const crystal: Loot = [[CRYSTAL, "Arcane Crystal", 1]]; // 47g 50s after the cut
+    importNodeLog(
+      db,
+      file([
+        // Un'Goro run: 0 to 250s, 3 visits, plus one average gap (125s) = 375s.
+        at(0, "Un'Goro Crater", ore),
+        at(120, "Un'Goro Crater", ore),
+        at(240, "Un'Goro Crater", ore),
+        // A new zone starts a new run even two minutes later: 400 to 710s, plus 310s = 620s.
+        at(400, "Winterspring", crystal),
+        at(700, "Winterspring", crystal),
+        // Back in Un'Goro, then a 16-minute gap: two single visits, which cannot be timed.
+        at(800, "Un'Goro Crater", ore),
+        at(800 + 10 + 16 * 60, "Un'Goro Crater", ore),
+      ]),
+    );
+
+    assert.deepEqual(nodeStats(db, 113, 0.05).zoneRates, [
+      {
+        zone: "Winterspring",
+        runs: 1,
+        visits: 2,
+        seconds: 620,
+        valuePerHour: Math.round((950_000 * 3600) / 620),
+        visitsPerHour: (2 * 3600) / 620,
+        valuePerVisit: 475_000,
+      },
+      {
+        zone: "Un'Goro Crater",
+        runs: 1,
+        visits: 3,
+        seconds: 375,
+        valuePerHour: Math.round((1140 * 3600) / 375),
+        visitsPerHour: (3 * 3600) / 375,
+        valuePerVisit: 380,
+      },
+    ]);
   });
 });
 

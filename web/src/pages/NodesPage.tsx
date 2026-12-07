@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { nodesApi, type NodeItemStat, type NodeStat } from '../api.ts'
+import { nodesApi, type NodeItemStat, type NodeStat, type ZoneRate } from '../api.ts'
 import { DataTable, type Column } from '../components/DataTable.tsx'
 import { ItemName } from '../components/ItemName.tsx'
 import { PriceTag } from '../components/PriceTag.tsx'
@@ -44,6 +44,7 @@ export function NodesPage() {
             {formatNumber(nodes.data.visits)} visits logged
             {nodes.data.lastVisitAt !== null && <>, the last on {formatDateTime(nodes.data.lastVisitAt)}</>}.
           </p>
+          {nodes.data.zoneRates.length > 0 && <ZoneRates zones={nodes.data.zoneRates} />}
           {nodes.data.nodes.map((node) => (
             <Node key={`${node.kind}:${node.node}`} node={node} />
           ))}
@@ -111,6 +112,81 @@ function UploadResult({ visits, added, skipped }: { visits: number; added: numbe
     </span>
   )
 }
+
+// Under this much logged time a zone's rate is mostly luck (one Arcane Crystal more or less).
+const ROUGH_SECONDS = 30 * 60
+
+// 2820 -> "47 min", 5820 -> "1 h 37 min"
+function hoursAndMinutes(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60))
+  const hours = Math.floor(minutes / 60)
+  return hours === 0 ? `${minutes} min` : `${hours} h ${minutes % 60} min`
+}
+
+function ZoneRates({ zones }: { zones: ZoneRate[] }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="text-sm font-medium text-zinc-100">Gold per hour by zone</h2>
+      <DataTable
+        rows={zones}
+        columns={ZONE_COLUMNS}
+        rowKey={(zone) => zone.zone}
+        initialSort={{ key: 'perHour', direction: 'desc' }}
+      />
+      <p className="text-xs text-zinc-500">
+        A run is visits in one zone with no gap over 15 minutes; its time runs from the first tap to the last, plus one
+        average gap for reaching the first node. Single visits can't be timed and are left out. At today's prices, so
+        a zone with under 30 minutes logged is a rough guide.
+      </p>
+    </section>
+  )
+}
+
+const ZONE_COLUMNS: Column<ZoneRate>[] = [
+  {
+    key: 'zone',
+    header: 'Zone',
+    render: (zone) => zone.zone,
+    sortValue: (zone) => zone.zone,
+  },
+  {
+    key: 'time',
+    header: 'Time logged',
+    align: 'right',
+    render: (zone) => (
+      <span className="tabular whitespace-nowrap">
+        {hoursAndMinutes(zone.seconds)}
+        <span className="block text-xs text-zinc-500">
+          {formatNumber(zone.runs)} {zone.runs === 1 ? 'run' : 'runs'}, {formatNumber(zone.visits)} visits
+          {zone.seconds < ROUGH_SECONDS && <span className="text-amber-300/80"> · rough</span>}
+        </span>
+      </span>
+    ),
+    sortValue: (zone) => zone.seconds,
+  },
+  {
+    key: 'visitsPerHour',
+    header: 'Visits an hour',
+    align: 'right',
+    render: (zone) => <span className="tabular">{zone.visitsPerHour.toFixed(1)}</span>,
+    sortValue: (zone) => zone.visitsPerHour,
+  },
+  {
+    key: 'perVisit',
+    header: 'Value a visit',
+    align: 'right',
+    render: (zone) => <PriceTag copper={zone.valuePerVisit} />,
+    sortValue: (zone) => zone.valuePerVisit,
+  },
+  {
+    key: 'perHour',
+    header: 'Per hour',
+    title: 'At the cheapest listing now, after the auction house cut',
+    align: 'right',
+    render: (zone) => <PriceTag copper={zone.valuePerHour} />,
+    sortValue: (zone) => zone.valuePerHour,
+  },
+]
 
 function Node({ node }: { node: NodeStat }) {
   return (

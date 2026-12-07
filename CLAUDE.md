@@ -29,7 +29,7 @@ Server modules: `collector`/`job`/`scheduler` (fetch and store snapshots),
 ## Commands
 
 ```bash
-cd server && npm test          # node:test via tsx; 265 tests
+cd server && npm test          # node:test via tsx; 266 tests
 cd server && npx tsc --noEmit
 cd web && npm run build        # tsc -b && vite build
 cd web && npm run lint         # oxlint; a few known warnings
@@ -93,7 +93,7 @@ Prices are whole copper; times are Unix seconds.
 | Crafts | profit per craft at current prices, for every recipe a trainer or vendor teaches or that has been seen for sale on the auction house (with its price), Cooking included | `crafts.ts`, `professions/catalogue.ts` |
 | Levelling | cheapest 1-300 route per profession | `levelling.ts` |
 | Record | how Deals and Resets picks turned out a day later (only picks a day old are listed) | `record.ts` |
-| Nodes | per node type: how often each item drops (with a 95% Wilson range), average per visit, and value per visit at the cheapest listing after the AH cut. Upload button for `NodeLog.lua` | `nodes.ts`, `savedVariables.ts` |
+| Nodes | gold per hour by zone (runs of visits with no gap over 15 minutes; `zoneRates`), and per node type: how often each item drops (with a 95% Wilson range), average per visit, and value per visit at the cheapest listing after the AH cut. Upload button for `NodeLog.lua` | `nodes.ts`, `savedVariables.ts` |
 | Watchlist | price rules and per-tab alerts, sent through Discord | `watchlist.ts`, `tabAlerts.ts`, `notify.ts` |
 
 The header groups the tabs: Buy now (Deals, Vendor, Record),

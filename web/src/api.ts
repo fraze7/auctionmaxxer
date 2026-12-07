@@ -586,6 +586,18 @@ export interface NodesResponse {
   visits: number
   lastVisitAt: number | null
   nodes: NodeStat[]
+  zoneRates: ZoneRate[]
+}
+
+// Runs of visits in one zone with no gap over 15 minutes; see server/src/nodes.ts.
+export interface ZoneRate {
+  zone: string
+  runs: number
+  visits: number
+  seconds: number
+  valuePerHour: number
+  visitsPerHour: number
+  valuePerVisit: number
 }
 
 export interface NodeImport {

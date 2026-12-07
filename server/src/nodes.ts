@@ -141,11 +141,76 @@ export interface NodeStat {
   items: NodeItemStat[];
 }
 
+export interface ZoneRate {
+  zone: string;
+  runs: number; // runs of two or more visits; single visits have no length to time
+  visits: number; // in those runs
+  seconds: number;
+  valuePerHour: number; // copper, at the cheapest listing after the AH cut
+  visitsPerHour: number;
+  valuePerVisit: number;
+}
+
 export interface NodeStats {
   takenAt: number | null;
   visits: number;
   lastVisitAt: number | null;
   nodes: NodeStat[];
+  zoneRates: ZoneRate[]; // best per hour first
+}
+
+// Visits in one zone with no longer gap than this are one run of mining. Gaps
+// in the owner's log (27 Nov-6 Dec 2026) were mostly under 6 minutes, a few
+// 8-11, then 16 or more: a break, questing or a trip.
+const RUN_GAP = 15 * 60;
+
+interface PricedVisit {
+  zone: string;
+  character: string;
+  visitedAt: number;
+  lastTapAt: number;
+  value: number;
+}
+
+// A run's time is first to last tap plus one average gap, for reaching the first node.
+export function zoneRates(visits: PricedVisit[]): ZoneRate[] {
+  const sorted = [...visits].sort((a, b) => a.character.localeCompare(b.character) || a.visitedAt - b.visitedAt);
+  const runs: PricedVisit[][] = [];
+  for (const visit of sorted) {
+    const run = runs.at(-1);
+    const last = run?.at(-1);
+    const joins =
+      last &&
+      last.character === visit.character &&
+      last.zone === visit.zone &&
+      visit.visitedAt - last.lastTapAt <= RUN_GAP;
+    if (joins) run!.push(visit);
+    else runs.push([visit]);
+  }
+
+  const byZone = new Map<string, { runs: number; visits: number; seconds: number; value: number }>();
+  for (const run of runs) {
+    const span = run.at(-1)!.lastTapAt - run[0]!.visitedAt;
+    if (run.length < 2 || span <= 0) continue;
+    const zone = byZone.get(run[0]!.zone) ?? { runs: 0, visits: 0, seconds: 0, value: 0 };
+    zone.runs++;
+    zone.visits += run.length;
+    zone.seconds += (span * run.length) / (run.length - 1);
+    zone.value += run.reduce((sum, visit) => sum + visit.value, 0);
+    byZone.set(run[0]!.zone, zone);
+  }
+
+  return [...byZone]
+    .map(([zone, z]) => ({
+      zone,
+      runs: z.runs,
+      visits: z.visits,
+      seconds: Math.round(z.seconds),
+      valuePerHour: Math.round((z.value * 3600) / z.seconds),
+      visitsPerHour: (z.visits * 3600) / z.seconds,
+      valuePerVisit: Math.round(z.value / z.visits),
+    }))
+    .sort((a, b) => b.valuePerHour - a.valuePerHour || a.zone.localeCompare(b.zone));
 }
 
 const Z = 1.96;
@@ -256,10 +321,30 @@ export function nodeStats(db: Db, houseId: number, ahCut: number): NodeStats {
     };
   });
 
+  const priced = db
+    .prepare<{ snapshotId: number }, Omit<PricedVisit, "value"> & { id: string; quantity: number | null; unitPrice: number | null }>(
+      `
+      SELECT v.id, COALESCE(v.zone, 'Unknown') AS zone, v.character, v.visited_at AS visitedAt,
+             v.last_tap_at AS lastTapAt, l.quantity, COALESCE(p.min_price, r.min_buyout) AS unitPrice
+      FROM node_visits v
+      LEFT JOIN node_loot l ON l.visit_id = v.id
+      LEFT JOIN commodity_prices p ON p.item_id = l.item_id AND p.snapshot_id = @snapshotId
+      LEFT JOIN item_prices r ON r.item_id = l.item_id AND r.snapshot_id = @snapshotId
+    `,
+    )
+    .all({ snapshotId: snapshot?.id ?? -1 });
+  const visits = new Map<string, PricedVisit>();
+  for (const { id, quantity, unitPrice, ...visit } of priced) {
+    const entry = visits.get(id) ?? { ...visit, value: 0 };
+    if (quantity !== null && unitPrice !== null) entry.value += quantity * Math.floor(unitPrice * (1 - ahCut));
+    visits.set(id, entry);
+  }
+
   return {
     takenAt: snapshot?.takenAt ?? null,
     visits: stats.reduce((sum, n) => sum + n.visits, 0),
     lastVisitAt: stats.length ? Math.max(...stats.map((n) => n.lastVisitAt)) : null,
     nodes: stats,
+    zoneRates: zoneRates([...visits.values()]),
   };
 }
