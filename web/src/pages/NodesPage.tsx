@@ -1,11 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { nodesApi, type NodeItemStat, type NodeStat, type SellAdvice, type ZoneRate } from '../api.ts'
+import { nodesApi, type CraftOption, type NodeItemStat, type NodeStat, type SellAdvice, type ZoneRate } from '../api.ts'
 import { DataTable, type Column } from '../components/DataTable.tsx'
 import { ItemName } from '../components/ItemName.tsx'
 import { PriceTag } from '../components/PriceTag.tsx'
 import { SellRate } from '../components/SellRate.tsx'
 import { EmptyState, ErrorState, LoadingState } from '../components/States.tsx'
-import { formatDateTime, formatNumber } from '../format.ts'
+import { formatCopperShort, formatDateTime, formatNumber } from '../format.ts'
 
 // What each node type drops, from visits logged in game by the NodeLog addon
 // (addon/NodeLog) and uploaded here. Worked out in server/src/nodes.ts.
@@ -210,7 +210,9 @@ function Selling({ items, notListed }: { items: SellAdvice[]; notListed: string[
       <p className="text-xs text-zinc-500">
         "List at" skips the cheapest units that usually sell within the hour, then undercuts the next price by a copper,
         never more than 10% above the cheapest. Dearest hours are your local time, shown only where the item has been
-        dearer at the same time on both odd and even days over the last two weeks.
+        dearer at the same time on both odd and even days over the last two weeks. "Or craft" compares making
+        something from it, at today's prices after the cut and less any other materials, with selling it as it is; set
+        your professions on the Character tab to see only what you can make.
         {notListed.length > 0 && <> Not listed right now: {notListed.join(', ')}.</>}
       </p>
     </section>
@@ -262,6 +264,13 @@ const SELL_COLUMNS: Column<SellAdvice>[] = [
     sortValue: (item) => item.soldPerDay,
   },
   {
+    key: 'craft',
+    header: 'Or craft',
+    title: 'The best craft that uses it, and how much more each one brings in than selling it as it is',
+    render: (item) => <BestCraft options={item.crafts} />,
+    sortValue: (item) => item.crafts[0]?.gain ?? null,
+  },
+  {
     key: 'dearHours',
     header: 'Dearest hours',
     title: "When it usually sells highest, against the day's typical price",
@@ -278,6 +287,27 @@ const SELL_COLUMNS: Column<SellAdvice>[] = [
     sortValue: (item) => item.dearHours?.premium ?? null,
   },
 ]
+
+function BestCraft({ options }: { options: CraftOption[] }) {
+  const best = options[0]
+  if (!best || best.gain <= 0) return <span className="text-zinc-500">sell as it is</span>
+  const others = options
+    .slice(1)
+    .filter((option) => option.gain > 0)
+    .map((option) => `${option.name}: ${formatCopperShort(option.gain)} more each`)
+  return (
+    <span title={others.length > 0 ? `Also: ${others.join('; ')}` : undefined}>
+      {best.name}
+      <span className="block text-xs text-zinc-500">
+        <span className="text-green-400">
+          +<PriceTag copper={best.gain} />
+        </span>{' '}
+        each · {best.profession} {best.skill}
+        {best.uses > 1 && <> · uses {best.uses}</>} · sells <SellRate soldPerDay={best.soldPerDay} />
+      </span>
+    </span>
+  )
+}
 
 function Node({ node }: { node: NodeStat }) {
   return (

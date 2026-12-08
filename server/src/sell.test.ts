@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 import { collectOnce } from "./collector.js";
 import type { DataSource } from "./dataSource.js";
 import { openDb } from "./db.js";
-import { dearestHours, listPrice, sellAdvice, type Level } from "./sell.js";
+import type { Craft } from "./crafts.js";
+import { saveProfile } from "./profile.js";
+import { craftOptions, craftsUsing, dearestHours, listPrice, sellAdvice, type Level } from "./sell.js";
 
 const book = (...levels: Array<[number, number]>): Level[] =>
   levels.map(([unitPrice, quantity]) => ({ unitPrice, quantity }));
@@ -80,7 +82,7 @@ describe("sellAdvice", () => {
     await collectOnce({ db, source, rulesetId: 1, houseId: 113 });
 
     const loot = (itemId: number, name: string, looted: number) => ({ itemId, name, quality: null, seen: true, looted });
-    const selling = sellAdvice(db, 113, [loot(10, "Ore", 40), loot(20, "Crystal", 1), loot(30, "Vitriol", 3)]);
+    const selling = sellAdvice(db, 113, 0.05, [loot(10, "Ore", 40), loot(20, "Crystal", 1), loot(30, "Vitriol", 3)]);
     // An hour of history is too little for a sales rate, so both just undercut.
     assert.deepEqual(
       selling.items.map((item) => [item.name, item.cheapest, item.listAt, item.ahead, item.soldPerDay, item.dearHours]),
@@ -93,9 +95,89 @@ describe("sellAdvice", () => {
   });
 
   it("names everything as not listed before the first snapshot", () => {
-    const selling = sellAdvice(openDb(":memory:"), 113, [
+    const selling = sellAdvice(openDb(":memory:"), 113, 0.05, [
       { itemId: 1, name: "Ore", quality: null, seen: false, looted: 2 },
     ]);
     assert.deepEqual(selling, { items: [], notListed: ["Ore"] });
+  });
+});
+
+describe("craftOptions", () => {
+  // Only the fields craftOptions reads.
+  const craft = (name: string, sale: number, materials: Array<[number, number, number]>) =>
+    ({
+      spellId: name.length,
+      name,
+      profession: { id: "blacksmithing", name: "Blacksmithing" },
+      skill: 225,
+      materials: materials.map(([itemId, quantity, unitCost]) => ({ itemId, quantity, unitCost })),
+      cost: materials.reduce((sum, [, quantity, unitCost]) => sum + quantity * unitCost, 0),
+      sale,
+      saleTo: "auction",
+      soldPerDay: 100,
+    }) as unknown as Craft;
+
+  it("gives each unit's worth through a craft, less the other materials, best first", () => {
+    const STONE = 1;
+    const options = craftOptions(STONE, 870, [
+      craft("Sharpening", 1140, [[STONE, 1, 900]]),
+      craft("Grinding", 4480, [[STONE, 4, 900]]), // 1,120 a stone
+      craft("Weightstone", 1500, [[STONE, 1, 900], [2, 1, 400]]), // 1,100 a stone after the cloth
+      craft("Unrelated", 9999, [[3, 1, 10]]),
+    ]);
+    assert.deepEqual(
+      options.map((o) => [o.name, o.uses, o.perUnit, o.gain]),
+      [
+        ["Sharpening", 1, 1140, 270],
+        ["Grinding", 4, 1120, 250],
+        ["Weightstone", 1, 1100, 230],
+      ],
+    );
+  });
+
+  it("can show that selling as it is pays more", () => {
+    assert.equal(craftOptions(1, 2000, [craft("Sharpening", 1140, [[1, 1, 900]])])[0]!.gain, -860);
+  });
+});
+
+describe("craftsUsing", () => {
+  const DENSE_STONE = 12365;
+  const DENSE_SHARPENING = 12404;
+  async function stoneDb() {
+    const db = openDb(":memory:");
+    const source: DataSource = {
+      listHouses: async () => [],
+      getItem: async () => null,
+      fetchSnapshot: async () => ({
+        houseId: 113,
+        takenAt: 1000,
+        items: [],
+        commodities: [
+          { id: 1, item: { id: DENSE_STONE }, quantity: 100, unit_price: 900, time_left: "LONG" },
+          { id: 2, item: { id: DENSE_SHARPENING }, quantity: 100, unit_price: 1200, time_left: "LONG" },
+        ],
+      }),
+    };
+    await collectOnce({ db, source, rulesetId: 1, houseId: 113 });
+    return db;
+  }
+
+  it("finds the crafts that use an item and compares them with selling it", async () => {
+    const db = await stoneDb();
+    const crafts = craftsUsing(db, 113, 0.05, new Set([DENSE_STONE]));
+    const stone = { itemId: DENSE_STONE, name: "Dense Stone", quality: null, seen: true, looted: 10 };
+    const [advice] = sellAdvice(db, 113, 0.05, [stone], crafts).items;
+    // Sold as it is: 899c listed, 854c after the cut. As a sharpening stone: 1,200c listed, 1,140c after the cut.
+    assert.equal(advice!.net, 854);
+    const sharpening = advice!.crafts.find((o) => o.name === "Dense Sharpening Stone")!;
+    assert.deepEqual([sharpening.profession, sharpening.perUnit, sharpening.gain], ["Blacksmithing", 1140, 286]);
+  });
+
+  it("leaves out what the saved character cannot make", async () => {
+    const db = await stoneDb();
+    saveProfile(db, { blacksmithing: 200 });
+    assert.deepEqual(craftsUsing(db, 113, 0.05, new Set([DENSE_STONE])), []);
+    saveProfile(db, { blacksmithing: 225 });
+    assert.ok(craftsUsing(db, 113, 0.05, new Set([DENSE_STONE])).some((c) => c.name === "Dense Sharpening Stone"));
   });
 });

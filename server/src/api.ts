@@ -10,7 +10,7 @@ import { loadProfile, PROFILE_IDS, saveProfile } from "./profile.js";
 import { loadTrackRecord } from "./record.js";
 import { groupHours, hourlyPattern } from "./hours.js";
 import { importNodeLog, lootTotals, NodeLogFormatError, nodeStats } from "./nodes.js";
-import { sellAdvice } from "./sell.js";
+import { craftsUsing, sellAdvice } from "./sell.js";
 import { planPrices } from "./plans.js";
 import { findResets } from "./resets.js";
 import { loadSettings } from "./settings.js";
@@ -644,7 +644,9 @@ export function createApp(options: ApiOptions): Express {
     const query = parse(z.object({ house: houseParam }), req.query);
     const houseId = query.house ?? defaultHouseId;
     const { ahCut } = loadSettings(db);
-    const selling = sellAdvice(db, houseId, lootTotals(db));
+    const looted = lootTotals(db);
+    const crafts = craftsUsing(db, houseId, ahCut, new Set(looted.map((item) => item.itemId)));
+    const selling = sellAdvice(db, houseId, ahCut, looted, crafts);
     res.json({ house: houseId, ahCut, ...nodeStats(db, houseId, ahCut), selling });
   });
 

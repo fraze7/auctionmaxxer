@@ -600,8 +600,23 @@ export interface SellAdvice {
   cheapest: number
   listAt: number
   ahead: number
+  net: number // listAt after the AH cut
   soldPerDay: number | null
   dearHours: { start: number; hours: number; premium: number } | null // start is UTC
+  crafts: CraftOption[] // best first
+}
+
+// Crafting the item instead, per unit of it.
+export interface CraftOption {
+  spellId: number
+  name: string
+  profession: string
+  skill: number
+  uses: number
+  perUnit: number
+  gain: number // over selling it as it is
+  saleTo: 'auction' | 'vendor'
+  soldPerDay: number | null
 }
 
 // Runs of visits in one zone with no gap over 15 minutes; see server/src/nodes.ts.
