@@ -4,6 +4,7 @@ import { DataTable, type Column } from '../components/DataTable.tsx'
 import { ItemName } from '../components/ItemName.tsx'
 import { PriceTag } from '../components/PriceTag.tsx'
 import { SellRate } from '../components/SellRate.tsx'
+import { WEEK_TREND_HINT, WeekTrend } from '../components/WeekTrend.tsx'
 import { EmptyState, ErrorState, LoadingState } from '../components/States.tsx'
 import { formatCopperShort, formatDateTime, formatNumber } from '../format.ts'
 import { useSkills } from '../profile.ts'
@@ -288,6 +289,14 @@ const SELL_COLUMNS: Column<SellAdvice>[] = [
     align: 'right',
     render: (item) => <SellRate soldPerDay={item.soldPerDay} />,
     sortValue: (item) => item.soldPerDay,
+  },
+  {
+    key: 'trend',
+    header: 'Week',
+    title: WEEK_TREND_HINT,
+    align: 'right',
+    render: (item) => <WeekTrend trend={item.trend} />,
+    sortValue: (item) => item.trend,
   },
   {
     key: 'craft',

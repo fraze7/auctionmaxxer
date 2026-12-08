@@ -6,6 +6,7 @@ import { DataTable, type Column } from '../components/DataTable.tsx'
 import { PriceTag } from '../components/PriceTag.tsx'
 import { Picker } from '../components/Picker.tsx'
 import { SellRate } from '../components/SellRate.tsx'
+import { WEEK_TREND_HINT, WeekTrend } from '../components/WeekTrend.tsx'
 import { SELL_RATE_HINT } from '../sellRate.ts'
 import { EmptyState, ErrorState, LoadingState } from '../components/States.tsx'
 import { formatNumber } from '../format.ts'
@@ -272,6 +273,14 @@ const COLUMNS: Column<Craft>[] = [
     align: 'right',
     render: (craft) => <SellRate soldPerDay={craft.soldPerDay} />,
     sortValue: (craft) => craft.soldPerDay ?? -1,
+  },
+  {
+    key: 'trend',
+    header: 'Week',
+    title: WEEK_TREND_HINT,
+    align: 'right',
+    render: (craft) => <WeekTrend trend={craft.trend} />,
+    sortValue: (craft) => craft.trend,
   },
   {
     key: 'listed',

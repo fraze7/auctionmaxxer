@@ -24,12 +24,12 @@ addon/NodeLog/     WoW addon that logs node loot for the Nodes tab (copy into In
 Server modules: `collector`/`job`/`scheduler` (fetch and store snapshots),
 `backfill` (item names and vendor prices), `deals`, `favor` + `crates`,
 `watchlist` + `notify` (Discord), `levelling`, `crafts`, `vendor`,
-`resets`, `liquidity`, `hours`, `nodes` + `savedVariables` + `sell`, `api` (all routes), `settings`, `retention`, `backup`.
+`resets`, `liquidity`, `hours`, `nodes` + `savedVariables` + `sell`, `trend`, `api` (all routes), `settings`, `retention`, `backup`.
 
 ## Commands
 
 ```bash
-cd server && npm test          # node:test via tsx; 281 tests
+cd server && npm test          # node:test via tsx; 283 tests
 cd server && npx tsc --noEmit
 cd web && npm run build        # tsc -b && vite build
 cd web && npm run lint         # oxlint; a few known warnings
@@ -92,10 +92,10 @@ Prices are whole copper; times are Unix seconds.
 | Deals, Resets view | buyouts that leave a much higher cheapest price (`?show=resets`) | `resets.ts` |
 | Vendor | items listed below what a vendor pays | `vendor.ts` |
 | Favor | cheapest Waylaid Crates for Merchant's Favor, plus the crates' cheapest and dearest four hours of the last week when odd and even days agree (`groupHours`) | `favor.ts`, `crates.ts`, `hours.ts` |
-| Crafts | profit per craft at current prices, for every recipe a trainer or vendor teaches or that has been seen for sale on the auction house (with its price), Cooking included | `crafts.ts`, `professions/catalogue.ts` |
+| Crafts | profit per craft at current prices, and the product's price change over a week (`trend.ts`: median cheapest price over the last day against the same day a week before), for every recipe a trainer or vendor teaches or that has been seen for sale on the auction house (with its price), Cooking included | `crafts.ts`, `professions/catalogue.ts` |
 | Levelling | cheapest 1-300 route per profession | `levelling.ts` |
 | Record | how Deals and Resets picks turned out a day later (only picks a day old are listed) | `record.ts` |
-| Nodes | gold per hour by zone (runs of visits with no gap over 15 minutes; `zoneRates`); what to list each looted item at, its dearest hours, and whether crafting it pays more (`sell.ts`: prices past the cheap units that usually sell within the hour, at most 10% above the cheapest; crafts from `findCrafts` for every profession, stackable products only; a tick box limits them to the saved character, off by default); and per node type: how often each item drops (with a 95% Wilson range), average per visit, and value per visit at the cheapest listing after the AH cut. Upload button for `NodeLog.lua` | `nodes.ts`, `savedVariables.ts`, `sell.ts` |
+| Nodes | gold per hour by zone (runs of visits with no gap over 15 minutes; `zoneRates`); what to list each looted item at, its price change over a week (`trend.ts`), its dearest hours, and whether crafting it pays more (`sell.ts`: prices past the cheap units that usually sell within the hour, at most 10% above the cheapest; crafts from `findCrafts` for every profession, stackable products only; a tick box limits them to the saved character, off by default); and per node type: how often each item drops (with a 95% Wilson range), average per visit, and value per visit at the cheapest listing after the AH cut. Upload button for `NodeLog.lua` | `nodes.ts`, `savedVariables.ts`, `sell.ts` |
 | Watchlist | price rules and per-tab alerts, sent through Discord | `watchlist.ts`, `tabAlerts.ts`, `notify.ts` |
 
 The header groups the tabs: Buy now (Deals, Vendor, Record),

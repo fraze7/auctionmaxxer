@@ -3,6 +3,7 @@ import { costToBuy } from "./favor.js";
 import { estimateSales } from "./liquidity.js";
 import { loadMarket, type Profession, type Recipe } from "./levelling.js";
 import { recipeItemPrices, recipeKey } from "./plans.js";
+import { priceTrends } from "./trend.js";
 
 // Which recipes make something that sells for more than its materials cost.
 // The first craft is priced at the cheapest listings. Making more walks up the
@@ -67,6 +68,7 @@ export interface Craft {
   heldBy: "materials" | "sales" | "cooldown" | null;
   estimated: boolean; // part of the total is beyond the stored price levels
   soldPerDay: number | null; // estimate for the product, see liquidity.ts; null = too little history
+  trend: number | null; // change in the product's price over a week (trend.ts)
   recipe: CraftRecipe;
 }
 
@@ -259,6 +261,7 @@ export function findCrafts(
           estimated: false,
           soldPerDay: null,
           recipe: recipeInfo,
+          trend: null,
         });
         continue;
       }
@@ -323,10 +326,13 @@ export function findCrafts(
         estimated: total.estimated,
         soldPerDay,
         recipe: recipeInfo,
+        trend: null,
       });
     }
   }
 
+  const trends = priceTrends(db, houseId, crafts.map((craft) => craft.productId));
+  for (const craft of crafts) craft.trend = trends.get(craft.productId) ?? null;
   crafts.sort((a, b) => b.totalProfit - a.totalProfit);
   return { takenAt: snapshot.takenAt, crafts };
 }

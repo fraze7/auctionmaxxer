@@ -3,6 +3,7 @@ import type { Db } from "./db.js";
 import { hourlyPattern } from "./hours.js";
 import { estimateSales } from "./liquidity.js";
 import { CRAFT_PROFESSIONS } from "./professions/index.js";
+import { priceTrends } from "./trend.js";
 
 // What to list an item at, and when. Undercutting the cheapest listing by a
 // copper is the habit, but on busy items the cheapest few units are usually
@@ -86,6 +87,7 @@ export interface SellAdvice extends SellItem {
   ahead: number;
   net: number; // listAt after the AH cut: what selling one brings in
   soldPerDay: number | null;
+  trend: number | null; // change in price over a week (trend.ts)
   dearHours: DearHours | null; // only when the daily pattern repeats (hours.ts)
   crafts: CraftOption[]; // best first
 }
@@ -154,6 +156,7 @@ export function sellAdvice(
     "SELECT unit_price AS unitPrice, quantity FROM price_levels WHERE snapshot_id = ? AND item_id = ? ORDER BY level",
   );
   const sales = estimateSales(db, houseId).soldPerDay;
+  const trends = priceTrends(db, houseId, items.map((item) => item.itemId));
   const advice: SellAdvice[] = [];
   const notListed: string[] = [];
   for (const item of items) {
@@ -172,6 +175,7 @@ export function sellAdvice(
       ...price,
       net,
       soldPerDay,
+      trend: trends.get(item.itemId) ?? null,
       dearHours: pattern.repeats ? dearestHours(pattern.hours.map((hour) => hour.ratio)) : null,
       crafts: craftOptions(item.itemId, net, crafts),
     });

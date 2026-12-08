@@ -418,6 +418,7 @@ export interface Craft {
   heldBy: 'materials' | 'sales' | 'cooldown' | null // what stopped the count
   estimated: boolean // part of the total is beyond the stored price levels
   soldPerDay: number | null // estimate for the product; null = too little history
+  trend: number | null // change in the product's price over a week; null = too little history
   recipe: {
     source: 'trainer' | 'vendor' | 'bought' | 'device' // bought = from another player, on the auction house
     itemId: number | null // the recipe item, when seen on the auction house, or the device
@@ -603,6 +604,7 @@ export interface SellAdvice {
   ahead: number
   net: number // listAt after the AH cut
   soldPerDay: number | null
+  trend: number | null // change in price over a week, -0.18 = 18% cheaper; null = too little history
   dearHours: { start: number; hours: number; premium: number } | null // start is UTC
   crafts: CraftOption[] // best first
 }
