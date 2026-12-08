@@ -35,6 +35,9 @@ export function CraftsPage() {
   const onlyMine = hasCrafting && mine === '1'
   const canMake = (craft: Craft) => (skills.get(craft.profession.id) ?? 0) >= craft.skill
 
+  const [cooldowns, setCooldowns] = useUrlParam('cooldowns')
+  const hideCooldowns = cooldowns === 'hide'
+
   // Stackable products (the default) or gear.
   const [kindText, setKind] = useUrlParam('kind')
   const kind = kindText === 'gear' ? 'gear' : 'stack'
@@ -45,7 +48,8 @@ export function CraftsPage() {
       (profession === '' || craft.profession.id === profession) &&
       craft.kind === kind &&
       (minProfit > 0 ? craft.profit >= minProfit : show === 'all' || craft.profit > 0) &&
-      (!onlyMine || canMake(craft)),
+      (!onlyMine || canMake(craft)) &&
+      !(hideCooldowns && craft.heldBy === 'cooldown'),
   )
 
   return (
@@ -82,6 +86,15 @@ export function CraftsPage() {
             className="accent-amber-500"
           />
           Show crafts that lose money too
+        </label>
+        <label className="flex items-center gap-2 pb-1.5 text-sm text-zinc-300">
+          <input
+            type="checkbox"
+            checked={hideCooldowns}
+            onChange={(event) => setCooldowns(event.target.checked ? 'hide' : '')}
+            className="accent-amber-500"
+          />
+          Hide cooldown crafts
         </label>
         {hasCrafting && (
           <label className="flex items-center gap-2 pb-1.5 text-sm text-zinc-300">
