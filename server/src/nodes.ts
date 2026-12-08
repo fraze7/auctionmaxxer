@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Db } from "./db.js";
 import { parseSavedVariables, type LuaValue } from "./savedVariables.js";
+import type { SellItem } from "./sell.js";
 
 // Node visits logged in game by the NodeLog addon (addon/NodeLog) and uploaded
 // from its SavedVariables file: what each node type drops and what a visit is
@@ -113,6 +114,22 @@ export function importNodeLog(db: Db, text: string): NodeImport {
     }
     return result;
   })();
+}
+
+// Everything ever looted, for the sell helper (sell.ts).
+export function lootTotals(db: Db): SellItem[] {
+  return db
+    .prepare<[], Omit<SellItem, "seen"> & { seen: number }>(
+      `
+      SELECT l.item_id AS itemId, COALESCE(MAX(i.name), MAX(l.item_name)) AS name, MAX(i.quality) AS quality,
+             MAX(i.item_id IS NOT NULL) AS seen, SUM(l.quantity) AS looted
+      FROM node_loot l
+      LEFT JOIN items i ON i.item_id = l.item_id
+      GROUP BY l.item_id
+    `,
+    )
+    .all()
+    .map((row) => ({ ...row, seen: row.seen === 1 }));
 }
 
 export interface NodeItemStat {

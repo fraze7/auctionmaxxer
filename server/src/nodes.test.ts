@@ -271,6 +271,10 @@ describe("/api/nodes", () => {
         stats.nodes.map((n: any) => [n.node, n.visits, n.valuePerVisit]),
         [["Rich Thorium Vein", 1, 380]],
       );
+      assert.deepEqual(
+        stats.selling.items.map((i: any) => [i.name, i.looted, i.listAt]),
+        [["Thorium Ore", 4, 99]],
+      );
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }

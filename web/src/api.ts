@@ -587,6 +587,21 @@ export interface NodesResponse {
   lastVisitAt: number | null
   nodes: NodeStat[]
   zoneRates: ZoneRate[]
+  selling: { items: SellAdvice[]; notListed: string[] }
+}
+
+// What to list each looted item at, and when; see server/src/sell.ts.
+export interface SellAdvice {
+  itemId: number
+  name: string
+  quality: string | null
+  seen: boolean
+  looted: number
+  cheapest: number
+  listAt: number
+  ahead: number
+  soldPerDay: number | null
+  dearHours: { start: number; hours: number; premium: number } | null // start is UTC
 }
 
 // Runs of visits in one zone with no gap over 15 minutes; see server/src/nodes.ts.

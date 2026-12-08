@@ -1,8 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { nodesApi, type NodeItemStat, type NodeStat, type ZoneRate } from '../api.ts'
+import { nodesApi, type NodeItemStat, type NodeStat, type SellAdvice, type ZoneRate } from '../api.ts'
 import { DataTable, type Column } from '../components/DataTable.tsx'
 import { ItemName } from '../components/ItemName.tsx'
 import { PriceTag } from '../components/PriceTag.tsx'
+import { SellRate } from '../components/SellRate.tsx'
 import { EmptyState, ErrorState, LoadingState } from '../components/States.tsx'
 import { formatDateTime, formatNumber } from '../format.ts'
 
@@ -45,6 +46,7 @@ export function NodesPage() {
             {nodes.data.lastVisitAt !== null && <>, the last on {formatDateTime(nodes.data.lastVisitAt)}</>}.
           </p>
           {nodes.data.zoneRates.length > 0 && <ZoneRates zones={nodes.data.zoneRates} />}
+          {nodes.data.selling.items.length > 0 && <Selling {...nodes.data.selling} />}
           {nodes.data.nodes.map((node) => (
             <Node key={`${node.kind}:${node.node}`} node={node} />
           ))}
@@ -185,6 +187,95 @@ const ZONE_COLUMNS: Column<ZoneRate>[] = [
     align: 'right',
     render: (zone) => <PriceTag copper={zone.valuePerHour} />,
     sortValue: (zone) => zone.valuePerHour,
+  },
+]
+
+// A UTC hour of today as local time, e.g. 7 -> "07:00" in winter in the UK.
+function localHour(utcHour: number): string {
+  const date = new Date()
+  date.setUTCHours(utcHour % 24, 0, 0, 0)
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
+
+function Selling({ items, notListed }: { items: SellAdvice[]; notListed: string[] }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="text-sm font-medium text-zinc-100">Selling what you mine</h2>
+      <DataTable
+        rows={items}
+        columns={SELL_COLUMNS}
+        rowKey={(item) => item.itemId}
+        initialSort={{ key: 'looted', direction: 'desc' }}
+      />
+      <p className="text-xs text-zinc-500">
+        "List at" skips the cheapest units that usually sell within the hour, then undercuts the next price by a copper,
+        never more than 10% above the cheapest. Dearest hours are your local time, shown only where the item has been
+        dearer at the same time on both odd and even days over the last two weeks.
+        {notListed.length > 0 && <> Not listed right now: {notListed.join(', ')}.</>}
+      </p>
+    </section>
+  )
+}
+
+const SELL_COLUMNS: Column<SellAdvice>[] = [
+  {
+    key: 'item',
+    header: 'Item',
+    render: (item) => <ItemName id={item.itemId} name={item.name} quality={item.quality} link={item.seen} />,
+    sortValue: (item) => item.name,
+  },
+  {
+    key: 'looted',
+    header: 'Looted',
+    title: 'How many you have looted in all the visits logged',
+    align: 'right',
+    render: (item) => <span className="tabular">{formatNumber(item.looted)}</span>,
+    sortValue: (item) => item.looted * item.listAt,
+  },
+  {
+    key: 'cheapest',
+    header: 'Cheapest now',
+    align: 'right',
+    render: (item) => <PriceTag copper={item.cheapest} />,
+    sortValue: (item) => item.cheapest,
+  },
+  {
+    key: 'listAt',
+    header: 'List at',
+    title: 'Per unit, before the auction house cut',
+    align: 'right',
+    render: (item) => (
+      <span className="whitespace-nowrap">
+        <PriceTag copper={item.listAt} />
+        {item.ahead > 0 && (
+          <span className="block text-xs text-zinc-500">{formatNumber(item.ahead)} cheaper sell first</span>
+        )}
+      </span>
+    ),
+    sortValue: (item) => item.listAt,
+  },
+  {
+    key: 'sells',
+    header: 'Sells',
+    align: 'right',
+    render: (item) => <SellRate soldPerDay={item.soldPerDay} />,
+    sortValue: (item) => item.soldPerDay,
+  },
+  {
+    key: 'dearHours',
+    header: 'Dearest hours',
+    title: "When it usually sells highest, against the day's typical price",
+    align: 'right',
+    render: (item) =>
+      item.dearHours === null ? (
+        <span className="text-zinc-500">no steady pattern</span>
+      ) : (
+        <span className="tabular whitespace-nowrap">
+          {localHour(item.dearHours.start)}–{localHour(item.dearHours.start + item.dearHours.hours)}
+          <span className="block text-xs text-green-400">+{Math.round(item.dearHours.premium * 100)}%</span>
+        </span>
+      ),
+    sortValue: (item) => item.dearHours?.premium ?? null,
   },
 ]
 
