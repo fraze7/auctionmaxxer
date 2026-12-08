@@ -24,7 +24,29 @@ const SOURCES = { t: "trainer", v: "vendor", b: "bought" } as const;
 
 const rows = JSON.parse(readFileSync(new URL("./catalogue.json", import.meta.url), "utf8")) as Record<string, Row[]>;
 
+// Made by using an item, so missing from Wowhead's profession lists. The Salt
+// Shaker needs Leatherworking 250 (Wowhead Forever tooltip, 8 Dec 2026).
+const DEVICE_RECIPES: Record<string, Recipe[]> = {
+  leatherworking: [
+    {
+      spellId: 19566,
+      name: "Refined Deeprock Salt",
+      learn: 250,
+      yellow: 250,
+      grey: 250,
+      makes: { itemId: 15409, quantity: 1 },
+      reagents: [{ itemId: 8150, quantity: 1 }],
+      source: "device",
+      device: { itemId: 15846, name: "Salt Shaker" },
+    },
+  ],
+};
+
 export function catalogueRecipes(professionId: string): Recipe[] {
+  return [...listedRecipes(professionId), ...(DEVICE_RECIPES[professionId] ?? [])];
+}
+
+function listedRecipes(professionId: string): Recipe[] {
   return (rows[professionId] ?? []).map(([spellId, name, learn, yellow, grey, itemId, quantity, reagents, source]) => ({
     spellId,
     name,

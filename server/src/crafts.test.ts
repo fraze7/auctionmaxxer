@@ -5,6 +5,7 @@ import { findCrafts } from "./crafts.js";
 import type { DataSource } from "./dataSource.js";
 import { openDb } from "./db.js";
 import type { Profession } from "./levelling.js";
+import { CRAFT_PROFESSIONS } from "./professions/index.js";
 import { SMELTING } from "./professions/mining.js";
 import type { CommodityListing } from "./types.js";
 
@@ -55,6 +56,30 @@ describe("findCrafts", () => {
     const db = await dbWith([[1, 10, 1000], [3, 100, 40]]);
     const [mooncloth] = findCrafts(db, 113, [tailor], 0.05).crafts;
     assert.deepEqual([mooncloth?.count, mooncloth?.heldBy, mooncloth?.totalProfit], [1, "cooldown", 75]);
+  });
+
+  it("includes Refined Deeprock Salt from the Salt Shaker, once per cooldown", async () => {
+    const leatherworking = CRAFT_PROFESSIONS.filter((p) => p.id === "leatherworking");
+    const db = await dbWith([[8150, 368, 2000], [15409, 430000, 400]]);
+    const salt = findCrafts(db, 113, leatherworking, 0.05).crafts.find((craft) => craft.spellId === 19566);
+    assert.deepEqual(
+      [salt?.name, salt?.skill, salt?.count, salt?.heldBy, salt?.recipe.source, salt?.recipe.itemId, salt?.recipe.device],
+      ["Refined Deeprock Salt", 250, 1, "cooldown", "device", 15846, "Salt Shaker"],
+    );
+    assert.equal(salt?.cost, 368);
+  });
+
+  it("buys a material that only a cooldown craft makes", async () => {
+    const tailor: Profession = {
+      ...TEST,
+      recipes: [
+        { spellId: 18560, name: "Mooncloth", learn: 1, yellow: 10, grey: 20, makes: { itemId: 2, quantity: 1 }, reagents: [{ itemId: 1, quantity: 1 }] },
+        { spellId: 11, name: "Potion", learn: 5, yellow: 10, grey: 20, makes: { itemId: 3, quantity: 1 }, reagents: [{ itemId: 2, quantity: 1 }] },
+      ],
+    };
+    const db = await dbWith([[1, 10, 1000], [2, 500, 100], [3, 2000, 100]]);
+    const potion = findCrafts(db, 113, [tailor], 0.05).crafts.find((craft) => craft.spellId === 11);
+    assert.deepEqual([potion?.materials[0]?.source, potion?.cost], ["auction", 500]);
   });
 
   it("shows a bought recipe only once it has been seen on the auction house, with its price", async () => {

@@ -23,8 +23,8 @@ const MAX_COUNT = 1000;
 export const MIN_GEAR_LISTINGS = 3;
 
 // Crafts with a cooldown of a day or more (transmutes, Mooncloth, Cured
-// Rugged Hide): one per cooldown, so they are priced for one craft.
-const COOLDOWNS = new Set([11479, 11480, 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 1317279, 18560, 19047]);
+// Rugged Hide, Salt Shaker): one per cooldown, so they are priced for one craft.
+const COOLDOWNS = new Set([11479, 11480, 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 1317279, 18560, 19047, 19566]);
 
 export interface CraftMaterial {
   itemId: number;
@@ -36,10 +36,11 @@ export interface CraftMaterial {
 
 // Where the recipe comes from; a bought one carries its auction price.
 export interface CraftRecipe {
-  source: "trainer" | "vendor" | "bought";
-  itemId: number | null; // the recipe item, when seen on the auction house
+  source: "trainer" | "vendor" | "bought" | "device";
+  itemId: number | null; // the recipe item, when seen on the auction house, or the device
   price: number | null; // cheapest listing now; null = none listed
   listed: number;
+  device?: string; // name of the item used to make it
 }
 
 export interface Craft {
@@ -125,7 +126,8 @@ export function findCrafts(
   const sales = estimateSales(db, houseId);
   const crafts: Craft[] = [];
   for (const profession of professions) {
-    const makers = new Map(profession.recipes.map((recipe) => [recipe.makes.itemId, recipe]));
+    // A cooldown makes one at a time, so its product is never a cheaper material.
+    const makers = new Map(profession.recipes.filter((recipe) => !COOLDOWNS.has(recipe.spellId)).map((recipe) => [recipe.makes.itemId, recipe]));
     const vendor = profession.vendorPrices;
     const buyPrice = (itemId: number) => vendor[itemId] ?? prices.get(itemId)?.minPrice ?? null;
     // Cost of one unit made from its own inputs, all bought.
@@ -196,9 +198,10 @@ export function findCrafts(
       if (recipe.source === "bought" && !recipeItem) continue;
       const recipeInfo: CraftRecipe = {
         source: recipe.source ?? "trainer",
-        itemId: recipeItem?.itemId ?? null,
+        itemId: recipe.device?.itemId ?? recipeItem?.itemId ?? null,
         price: recipeItem?.price ?? null,
         listed: recipeItem?.listed ?? 0,
+        ...(recipe.device && { device: recipe.device.name }),
       };
       const product = prices.get(recipe.makes.itemId);
       const gear = product ? undefined : gearOf.get({ itemId: recipe.makes.itemId, snapshotId: snapshot.id });

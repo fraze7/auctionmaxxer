@@ -123,8 +123,9 @@ export function CraftsPage() {
             Recipe says where the recipe comes from: a trainer, a vendor, or another player (with its cheapest
             listing now, and how many crafts it takes to pay for itself). Recipes sold by other players are only
             listed once seen on the auction house. Vendor and bought recipes are not checked for reputation, and
-            specialisation recipes are left out. Transmutes, Mooncloth and Cured Rugged Hide have a cooldown, so they
-            count as one craft.
+            specialisation recipes are left out. Refined Deeprock Salt needs a Salt Shaker, which engineers make.
+            Transmutes, Mooncloth, Cured Rugged Hide and Refined Deeprock Salt have a cooldown, so they count as one
+            craft.
             &ldquo;Sells&rdquo; is a rough estimate from cheap listings disappearing between hourly snapshots: fast is
             100 or more a day, steady 10 or more, slow fewer.
           </p>
@@ -280,6 +281,17 @@ const COLUMNS: Column<Craft>[] = [
 // how many crafts it takes to pay for itself.
 function RecipeCell({ craft }: { craft: Craft }) {
   const { source, itemId, price, listed } = craft.recipe
+  if (source === 'device')
+    return (
+      <a
+        href={`https://www.wowhead.com/forever/item=${itemId}`}
+        target="_blank"
+        rel="noreferrer"
+        className="whitespace-nowrap text-zinc-400 hover:underline"
+      >
+        Needs a {craft.recipe.device}
+      </a>
+    )
   if (source !== 'bought') return <span className="text-zinc-400">{source === 'trainer' ? 'Trainer' : 'Vendor'}</span>
   const payback = price !== null && craft.profit > 0 ? Math.ceil(price / craft.profit) : null
   return (

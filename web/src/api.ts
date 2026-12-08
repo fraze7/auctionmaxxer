@@ -419,8 +419,9 @@ export interface Craft {
   estimated: boolean // part of the total is beyond the stored price levels
   soldPerDay: number | null // estimate for the product; null = too little history
   recipe: {
-    source: 'trainer' | 'vendor' | 'bought' // bought = from another player, on the auction house
-    itemId: number | null // the recipe item, when seen on the auction house
+    source: 'trainer' | 'vendor' | 'bought' | 'device' // bought = from another player, on the auction house
+    itemId: number | null // the recipe item, when seen on the auction house, or the device
+    device?: string // name of the item used to make it
     price: number | null // cheapest listing now; null = none listed
     listed: number
   }

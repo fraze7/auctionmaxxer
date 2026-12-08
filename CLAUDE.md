@@ -29,7 +29,7 @@ Server modules: `collector`/`job`/`scheduler` (fetch and store snapshots),
 ## Commands
 
 ```bash
-cd server && npm test          # node:test via tsx; 279 tests
+cd server && npm test          # node:test via tsx; 281 tests
 cd server && npx tsc --noEmit
 cd web && npm run build        # tsc -b && vite build
 cd web && npm run lint         # oxlint; a few known warnings
@@ -172,7 +172,11 @@ Specialisation recipes are left out. `CRAFT_PROFESSIONS` (Crafts, Crafts
 alerts, the Character tab) adds it to each profession; Levelling keeps its
 own lists. A `b` recipe only shows once its recipe item has been seen on the
 auction house, matched by name (`recipeKey` in `plans.ts`). Cooldown crafts
-(`COOLDOWNS` in `crafts.ts`) count as one craft. To rebuild the file, save
+(`COOLDOWNS` in `crafts.ts`) count as one craft, and their products are
+never priced as "made" materials. Recipes made by using an item are not on
+Wowhead's lists, so `DEVICE_RECIPES` in `catalogue.ts` adds them by hand
+(source `device`): Refined Deeprock Salt from the Salt Shaker, which needs
+Leatherworking 250. To rebuild the file, save
 each list page's `listviewspells` as JSON (the browser pane cannot `fetch`
 to localhost from Wowhead, but a form POST to a local receiver works) and
 convert it.
