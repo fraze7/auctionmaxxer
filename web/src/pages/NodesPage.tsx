@@ -6,6 +6,8 @@ import { PriceTag } from '../components/PriceTag.tsx'
 import { SellRate } from '../components/SellRate.tsx'
 import { EmptyState, ErrorState, LoadingState } from '../components/States.tsx'
 import { formatCopperShort, formatDateTime, formatNumber } from '../format.ts'
+import { useSkills } from '../profile.ts'
+import { useUrlParam } from '../useUrlParam.ts'
 
 // What each node type drops, from visits logged in game by the NodeLog addon
 // (addon/NodeLog) and uploaded here. Worked out in server/src/nodes.ts.
@@ -198,11 +200,35 @@ function localHour(utcHour: number): string {
 }
 
 function Selling({ items, notListed }: { items: SellAdvice[]; notListed: string[] }) {
+  // Every profession's crafts unless asked; the box only shows once professions are saved.
+  const skills = useSkills()
+  const [mine, setMine] = useUrlParam('mine')
+  const onlyMine = skills.size > 0 && mine === '1'
+  const rows = onlyMine
+    ? items.map((item) => ({
+        ...item,
+        crafts: item.crafts.filter((option) => (skills.get(option.professionId) ?? 0) >= option.skill),
+      }))
+    : items
+
   return (
     <section className="space-y-2">
-      <h2 className="text-sm font-medium text-zinc-100">Selling what you mine</h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 className="text-sm font-medium text-zinc-100">Selling what you mine</h2>
+        {skills.size > 0 && (
+          <label className="flex items-center gap-2 text-sm text-zinc-300">
+            <input
+              type="checkbox"
+              checked={onlyMine}
+              onChange={(event) => setMine(event.target.checked ? '1' : '')}
+              className="accent-amber-500"
+            />
+            Only crafts my character can make
+          </label>
+        )}
+      </div>
       <DataTable
-        rows={items}
+        rows={rows}
         columns={SELL_COLUMNS}
         rowKey={(item) => item.itemId}
         initialSort={{ key: 'looted', direction: 'desc' }}
@@ -211,8 +237,8 @@ function Selling({ items, notListed }: { items: SellAdvice[]; notListed: string[
         "List at" skips the cheapest units that usually sell within the hour, then undercuts the next price by a copper,
         never more than 10% above the cheapest. Dearest hours are your local time, shown only where the item has been
         dearer at the same time on both odd and even days over the last two weeks. "Or craft" compares making
-        something from it, at today's prices after the cut and less any other materials, with selling it as it is; set
-        your professions on the Character tab to see only what you can make.
+        something from it, at today's prices after the cut and less any other materials, with selling it as it is, for
+        every profession; hover for the runners-up.
         {notListed.length > 0 && <> Not listed right now: {notListed.join(', ')}.</>}
       </p>
     </section>

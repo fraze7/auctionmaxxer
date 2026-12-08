@@ -2,7 +2,6 @@ import { findCrafts, type Craft } from "./crafts.js";
 import type { Db } from "./db.js";
 import { hourlyPattern } from "./hours.js";
 import { estimateSales } from "./liquidity.js";
-import { canMake, loadSkills } from "./profile.js";
 import { CRAFT_PROFESSIONS } from "./professions/index.js";
 
 // What to list an item at, and when. Undercutting the cheapest listing by a
@@ -71,8 +70,9 @@ export interface SellItem {
 export interface CraftOption {
   spellId: number;
   name: string;
+  professionId: string;
   profession: string;
-  skill: number;
+  skill: number; // the page can limit these to what the saved character can make
   uses: number; // of the item per craft
   perUnit: number; // the craft's sale after the cut, less its other materials, over `uses`
   gain: number; // perUnit less selling the item at `listAt` after the cut
@@ -87,10 +87,8 @@ export interface SellAdvice extends SellItem {
   net: number; // listAt after the AH cut: what selling one brings in
   soldPerDay: number | null;
   dearHours: DearHours | null; // only when the daily pattern repeats (hours.ts)
-  crafts: CraftOption[]; // best first, at most MAX_CRAFTS
+  crafts: CraftOption[]; // best first
 }
-
-const MAX_CRAFTS = 3;
 
 // What crafting each unit of `itemId` brings in, for every craft that uses it.
 export function craftOptions(itemId: number, net: number, crafts: readonly Craft[]): CraftOption[] {
@@ -103,6 +101,7 @@ export function craftOptions(itemId: number, net: number, crafts: readonly Craft
     options.push({
       spellId: craft.spellId,
       name: craft.name,
+      professionId: craft.profession.id,
       profession: craft.profession.name,
       skill: craft.skill,
       uses: material.quantity,
@@ -112,11 +111,10 @@ export function craftOptions(itemId: number, net: number, crafts: readonly Craft
       soldPerDay: craft.soldPerDay,
     });
   }
-  return options.sort((a, b) => b.gain - a.gain || a.name.localeCompare(b.name)).slice(0, MAX_CRAFTS);
+  return options.sort((a, b) => b.gain - a.gain || a.name.localeCompare(b.name));
 }
 
-// Stackable crafts that use any of `itemIds`, limited to what the character
-// can make (Character tab; with nothing saved, everything counts). Gear is
+// Stackable crafts that use any of `itemIds`, from every profession. Gear is
 // left out: it sells one at a time, with no sell-rate estimate. Only recipes
 // using the items are priced, so a material another recipe could make is
 // priced as bought.
@@ -126,10 +124,7 @@ export function craftsUsing(db: Db, houseId: number, ahCut: number, itemIds: Rea
     recipes: profession.recipes.filter((recipe) => recipe.reagents.some((r) => itemIds.has(r.itemId))),
   })).filter((profession) => profession.recipes.length > 0);
   if (professions.length === 0) return [];
-  const skills = loadSkills(db);
-  return findCrafts(db, houseId, professions, ahCut).crafts.filter(
-    (craft) => craft.kind === "stack" && canMake(skills, craft.profession.id, craft.skill),
-  );
+  return findCrafts(db, houseId, professions, ahCut).crafts.filter((craft) => craft.kind === "stack");
 }
 
 export interface Selling {

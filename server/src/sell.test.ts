@@ -170,14 +170,16 @@ describe("craftsUsing", () => {
     // Sold as it is: 899c listed, 854c after the cut. As a sharpening stone: 1,200c listed, 1,140c after the cut.
     assert.equal(advice!.net, 854);
     const sharpening = advice!.crafts.find((o) => o.name === "Dense Sharpening Stone")!;
-    assert.deepEqual([sharpening.profession, sharpening.perUnit, sharpening.gain], ["Blacksmithing", 1140, 286]);
+    assert.deepEqual(
+      [sharpening.professionId, sharpening.profession, sharpening.perUnit, sharpening.gain],
+      ["blacksmithing", "Blacksmithing", 1140, 286],
+    );
   });
 
-  it("leaves out what the saved character cannot make", async () => {
+  it("includes crafts whatever the saved character, for the page to filter", async () => {
     const db = await stoneDb();
     saveProfile(db, { blacksmithing: 200 });
-    assert.deepEqual(craftsUsing(db, 113, 0.05, new Set([DENSE_STONE])), []);
-    saveProfile(db, { blacksmithing: 225 });
-    assert.ok(craftsUsing(db, 113, 0.05, new Set([DENSE_STONE])).some((c) => c.name === "Dense Sharpening Stone"));
+    const sharpening = craftsUsing(db, 113, 0.05, new Set([DENSE_STONE])).find((c) => c.name === "Dense Sharpening Stone");
+    assert.deepEqual([sharpening?.profession.id, sharpening?.skill], ["blacksmithing", 225]);
   });
 });

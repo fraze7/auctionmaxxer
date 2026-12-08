@@ -28,11 +28,11 @@ export function CraftsPage() {
   const [minProfitText, setMinProfitText] = useUrlParam('profit')
   const minProfit = (toWholeNumber(minProfitText) ?? 0) * 100
 
-  // With a saved character, only what it can make is shown unless asked otherwise.
+  // Every profession's crafts unless asked; the box only shows once professions are saved.
   const skills = useSkills()
-  const [everyone, setEveryone] = useUrlParam('everyone')
+  const [mine, setMine] = useUrlParam('mine')
   const hasCrafting = (crafts.data?.professions ?? []).some((p) => skills.has(p.id))
-  const onlyMine = hasCrafting && everyone !== '1'
+  const onlyMine = hasCrafting && mine === '1'
   const canMake = (craft: Craft) => (skills.get(craft.profession.id) ?? 0) >= craft.skill
 
   // Stackable products (the default) or gear.
@@ -88,7 +88,7 @@ export function CraftsPage() {
             <input
               type="checkbox"
               checked={onlyMine}
-              onChange={(event) => setEveryone(event.target.checked ? '' : '1')}
+              onChange={(event) => setMine(event.target.checked ? '1' : '')}
               className="accent-amber-500"
             />
             Only what my character can make

@@ -70,8 +70,10 @@ pointing at the copy (`npm run api`, port 3001), and run `npm run dev` in
 - `tab_alert_rules`, `tab_alerts`: a minimum profit per tab, and the alerts
   raised from it.
 - `character_skills`: the owner's professions and skill levels (the
-  Character tab). Levelling starts from them, Crafts and Crafts alerts only
-  show what the character can make.
+  Character tab). Levelling starts from them. Crafts and the Nodes selling
+  table show every profession; a tick box (`?mine=1`, off by default) limits
+  them to what the character can make. Crafts alerts still only cover what
+  the character can make.
 - `node_visits`, `node_loot`: what the owner looted from mining and herb
   nodes, one row per visit (all taps on one vein) and its items. Uploaded on
   the Nodes tab from the NodeLog addon's SavedVariables file; the addon's
@@ -93,7 +95,7 @@ Prices are whole copper; times are Unix seconds.
 | Crafts | profit per craft at current prices, for every recipe a trainer or vendor teaches or that has been seen for sale on the auction house (with its price), Cooking included | `crafts.ts`, `professions/catalogue.ts` |
 | Levelling | cheapest 1-300 route per profession | `levelling.ts` |
 | Record | how Deals and Resets picks turned out a day later (only picks a day old are listed) | `record.ts` |
-| Nodes | gold per hour by zone (runs of visits with no gap over 15 minutes; `zoneRates`); what to list each looted item at, its dearest hours, and whether crafting it pays more (`sell.ts`: prices past the cheap units that usually sell within the hour, at most 10% above the cheapest; crafts from `findCrafts`, stackable products only, limited by the Character tab); and per node type: how often each item drops (with a 95% Wilson range), average per visit, and value per visit at the cheapest listing after the AH cut. Upload button for `NodeLog.lua` | `nodes.ts`, `savedVariables.ts`, `sell.ts` |
+| Nodes | gold per hour by zone (runs of visits with no gap over 15 minutes; `zoneRates`); what to list each looted item at, its dearest hours, and whether crafting it pays more (`sell.ts`: prices past the cheap units that usually sell within the hour, at most 10% above the cheapest; crafts from `findCrafts` for every profession, stackable products only; a tick box limits them to the saved character, off by default); and per node type: how often each item drops (with a 95% Wilson range), average per visit, and value per visit at the cheapest listing after the AH cut. Upload button for `NodeLog.lua` | `nodes.ts`, `savedVariables.ts`, `sell.ts` |
 | Watchlist | price rules and per-tab alerts, sent through Discord | `watchlist.ts`, `tabAlerts.ts`, `notify.ts` |
 
 The header groups the tabs: Buy now (Deals, Vendor, Record),

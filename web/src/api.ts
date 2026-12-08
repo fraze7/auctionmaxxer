@@ -610,6 +610,7 @@ export interface SellAdvice {
 export interface CraftOption {
   spellId: number
   name: string
+  professionId: string
   profession: string
   skill: number
   uses: number
