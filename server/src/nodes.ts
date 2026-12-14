@@ -181,7 +181,7 @@ export interface NodeStats {
 // 8-11, then 16 or more: a break, questing or a trip.
 const RUN_GAP = 15 * 60;
 
-interface PricedVisit {
+export interface PricedVisit {
   zone: string;
   character: string;
   visitedAt: number;
@@ -239,6 +239,29 @@ export function wilson(hits: number, trials: number): { low: number; high: numbe
   const centre = (p + (Z * Z) / (2 * trials)) / denominator;
   const half = (Z * Math.sqrt((p * (1 - p)) / trials + (Z * Z) / (4 * trials * trials))) / denominator;
   return { low: Math.max(0, centre - half), high: Math.min(1, centre + half) };
+}
+
+// Every visit with its loot valued at the snapshot's cheapest listings, after the AH cut.
+export function pricedVisits(db: Db, snapshotId: number, ahCut: number): PricedVisit[] {
+  const priced = db
+    .prepare<{ snapshotId: number }, Omit<PricedVisit, "value"> & { id: string; quantity: number | null; unitPrice: number | null }>(
+      `
+      SELECT v.id, COALESCE(v.zone, 'Unknown') AS zone, v.character, v.visited_at AS visitedAt,
+             v.last_tap_at AS lastTapAt, l.quantity, COALESCE(p.min_price, r.min_buyout) AS unitPrice
+      FROM node_visits v
+      LEFT JOIN node_loot l ON l.visit_id = v.id
+      LEFT JOIN commodity_prices p ON p.item_id = l.item_id AND p.snapshot_id = @snapshotId
+      LEFT JOIN item_prices r ON r.item_id = l.item_id AND r.snapshot_id = @snapshotId
+    `,
+    )
+    .all({ snapshotId });
+  const visits = new Map<string, PricedVisit>();
+  for (const { id, quantity, unitPrice, ...visit } of priced) {
+    const entry = visits.get(id) ?? { ...visit, value: 0 };
+    if (quantity !== null && unitPrice !== null) entry.value += quantity * Math.floor(unitPrice * (1 - ahCut));
+    visits.set(id, entry);
+  }
+  return [...visits.values()];
 }
 
 export function nodeStats(db: Db, houseId: number, ahCut: number): NodeStats {
@@ -338,30 +361,11 @@ export function nodeStats(db: Db, houseId: number, ahCut: number): NodeStats {
     };
   });
 
-  const priced = db
-    .prepare<{ snapshotId: number }, Omit<PricedVisit, "value"> & { id: string; quantity: number | null; unitPrice: number | null }>(
-      `
-      SELECT v.id, COALESCE(v.zone, 'Unknown') AS zone, v.character, v.visited_at AS visitedAt,
-             v.last_tap_at AS lastTapAt, l.quantity, COALESCE(p.min_price, r.min_buyout) AS unitPrice
-      FROM node_visits v
-      LEFT JOIN node_loot l ON l.visit_id = v.id
-      LEFT JOIN commodity_prices p ON p.item_id = l.item_id AND p.snapshot_id = @snapshotId
-      LEFT JOIN item_prices r ON r.item_id = l.item_id AND r.snapshot_id = @snapshotId
-    `,
-    )
-    .all({ snapshotId: snapshot?.id ?? -1 });
-  const visits = new Map<string, PricedVisit>();
-  for (const { id, quantity, unitPrice, ...visit } of priced) {
-    const entry = visits.get(id) ?? { ...visit, value: 0 };
-    if (quantity !== null && unitPrice !== null) entry.value += quantity * Math.floor(unitPrice * (1 - ahCut));
-    visits.set(id, entry);
-  }
-
   return {
     takenAt: snapshot?.takenAt ?? null,
     visits: stats.reduce((sum, n) => sum + n.visits, 0),
     lastVisitAt: stats.length ? Math.max(...stats.map((n) => n.lastVisitAt)) : null,
     nodes: stats,
-    zoneRates: zoneRates([...visits.values()]),
+    zoneRates: zoneRates(pricedVisits(db, snapshot?.id ?? -1, ahCut)),
   };
 }

@@ -23,13 +23,13 @@ addon/NodeLog/     WoW addon that logs node loot for the Nodes tab (copy into In
 
 Server modules: `collector`/`job`/`scheduler` (fetch and store snapshots),
 `backfill` (item names and vendor prices), `deals`, `favor` + `crates`,
-`watchlist` + `notify` (Discord), `levelling`, `crafts`, `vendor`,
+`watchlist` + `notify` (Discord), `weekly` (Monday summary), `levelling`, `crafts`, `vendor`,
 `resets`, `liquidity`, `hours`, `nodes` + `savedVariables` + `sell`, `trend`, `api` (all routes), `settings`, `retention`, `backup`.
 
 ## Commands
 
 ```bash
-cd server && npm test          # node:test via tsx; 283 tests
+cd server && npm test          # node:test via tsx; 286 tests
 cd server && npx tsc --noEmit
 cd web && npm run build        # tsc -b && vite build
 cd web && npm run lint         # oxlint; a few known warnings
@@ -79,6 +79,11 @@ pointing at the copy (`npm run api`, port 3001), and run `npm run dev` in
   the Nodes tab from the NodeLog addon's SavedVariables file; the addon's
   entry ID is the key, so re-uploading only updates. `item_name` comes from
   the loot window, for items never seen on the auction house.
+- `weekly_summaries`: which weekly Discord summaries have been sent. The
+  collector posts one on the first run after Monday 08:00 UTC (up to a day
+  late): picks judged that week, biggest price moves among looted items and
+  fast-selling crafts, and gold per hour from that week's node runs. Runs
+  uploaded after it is sent are in no summary.
 - `settings`, `watches`, `alerts`.
 
 Prices are whole copper; times are Unix seconds.

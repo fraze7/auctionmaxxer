@@ -8,6 +8,7 @@ import { pruneOldLevels } from "./retention.js";
 import { loadSettings } from "./settings.js";
 import { checkTabAlerts } from "./tabAlerts.js";
 import { checkWatches } from "./watchlist.js";
+import { sendWeeklySummary } from "./weekly.js";
 
 // One full run: collect, check the watchlist, send alerts, look up item names.
 // Shared by `npm run collect` and `npm start`. Returns false if the collect failed.
@@ -76,6 +77,19 @@ export async function runJob(options: JobOptions): Promise<boolean> {
     const result = await sendPendingAlerts({ db, webhookUrl: options.discordWebhookUrl, siteUrl: options.siteUrl });
     if (result.sent > 0) log(`Discord: sent ${result.sent} alert${result.sent === 1 ? "" : "s"}`);
     if (result.error) log(`Discord: sending failed, will retry next run (${result.error})`);
+
+    try {
+      const weekly = await sendWeeklySummary({
+        db,
+        houseId,
+        webhookUrl: options.discordWebhookUrl,
+        siteUrl: options.siteUrl,
+      });
+      if (weekly.sent) log("Weekly summary: sent");
+      if (weekly.error) log(`Weekly summary: sending failed, will retry next run (${weekly.error})`);
+    } catch (err) {
+      log(`Weekly summary: failed (${err instanceof Error ? err.message : String(err)})`);
+    }
   }
 
   // A failure here is logged but never fails the run.

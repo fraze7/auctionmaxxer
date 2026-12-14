@@ -54,7 +54,7 @@ export function formatCopper(copper: number): string {
 }
 
 // <...> around a link stops Discord adding a preview.
-function itemLink(itemId: number, name: string | null, siteUrl?: string): string {
+export function itemLink(itemId: number, name: string | null, siteUrl?: string): string {
   const label = name ?? `Item #${itemId}`;
   return siteUrl ? `[**${label}**](<${siteUrl}/item/${itemId}>)` : `**${label}**`;
 }
@@ -100,9 +100,29 @@ function intoMessages(lines: Outgoing[]): Array<{ content: string; lines: Outgoi
   return messages;
 }
 
+// Returns what went wrong, or undefined once Discord has accepted the message.
+export async function postToDiscord(
+  webhookUrl: string,
+  content: string,
+  doFetch: typeof globalThis.fetch = globalThis.fetch,
+): Promise<string | undefined> {
+  try {
+    const response = await doFetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      // Item names can never ping anyone.
+      body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    return response.ok ? undefined : `Discord answered ${response.status}`;
+  } catch {
+    // Not the error's own text: it can contain the address.
+    return "could not reach Discord";
+  }
+}
+
 export async function sendPendingAlerts(options: NotifyOptions): Promise<NotifyResult> {
   const { db, webhookUrl } = options;
-  const doFetch = options.fetch ?? globalThis.fetch;
   const now = (options.now ?? (() => Math.floor(Date.now() / 1000)))();
   const siteUrl = options.siteUrl?.replace(/\/+$/, "");
 
@@ -143,20 +163,7 @@ export async function sendPendingAlerts(options: NotifyOptions): Promise<NotifyR
   let sent = 0;
 
   for (const message of intoMessages(outgoing)) {
-    let problem: string | undefined;
-    try {
-      const response = await doFetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // Item names can never ping anyone.
-        body: JSON.stringify({ content: message.content, allowed_mentions: { parse: [] } }),
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (!response.ok) problem = `Discord answered ${response.status}`;
-    } catch {
-      // Not the error's own text: it can contain the address.
-      problem = "could not reach Discord";
-    }
+    const problem = await postToDiscord(webhookUrl, message.content, options.fetch);
     // Stop at the first failure; the rest waits for the next run.
     if (problem) return { sent, error: problem };
 
