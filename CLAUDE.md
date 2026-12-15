@@ -84,7 +84,8 @@ pointing at the copy (`npm run api`, port 3001), and run `npm run dev` in
   late): picks judged that week, biggest price moves among looted items and
   fast-selling crafts, and gold per hour from that week's node runs. Runs
   uploaded after it is sent are in no summary.
-- `settings`, `watches`, `alerts`.
+- `settings`, `watches`, `alerts`. `ah_cut` is 0.05, checked in game on
+  15 Dec 2026 (migration 002 still calls it a placeholder).
 
 Prices are whole copper; times are Unix seconds.
 
