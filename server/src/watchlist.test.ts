@@ -7,7 +7,7 @@ import { collectOnce } from "./collector.js";
 import type { DataSource } from "./dataSource.js";
 import { openDb, type Db } from "./db.js";
 import { alertLine, formatCopper, sendPendingAlerts } from "./notify.js";
-import { checkWatches, deleteWatch, isPast, listAlerts, listWatches, saveWatch } from "./watchlist.js";
+import { ANY_PRICE, checkWatches, deleteWatch, isPast, listAlerts, listWatches, saveWatch } from "./watchlist.js";
 import type { CommodityListing } from "./types.js";
 
 const HOUSE = 113;
@@ -27,10 +27,23 @@ const listing = (itemId: number, unitPrice: number, quantity = 10): CommodityLis
 });
 
 // Stores a snapshot, then runs the rule check as the hourly job does.
-async function snapshot(db: Db, takenAt: number, commodities: CommodityListing[]): Promise<number> {
+// `singles` are [itemId, buyout] listings sold one at a time.
+async function snapshot(
+  db: Db,
+  takenAt: number,
+  commodities: CommodityListing[],
+  singles: Array<[number, number]> = [],
+): Promise<number> {
+  const items = singles.map(([itemId, buyout]) => ({
+    id: auctionId++,
+    item: { id: itemId },
+    quantity: 1,
+    buyout,
+    time_left: "LONG" as const,
+  }));
   const source: DataSource = {
     listHouses: async () => [],
-    fetchSnapshot: async () => ({ houseId: HOUSE, takenAt, commodities, items: [] }),
+    fetchSnapshot: async () => ({ houseId: HOUSE, takenAt, commodities, items }),
     getItem: async () => null,
   };
   const result = await collectOnce({ db, source, rulesetId: 1, houseId: HOUSE, now: () => takenAt + 300 });
@@ -100,9 +113,21 @@ describe("saveWatch", () => {
     );
   });
 
-  it("refuses an item that has never been seen", async () => {
+  it("watches an item never seen, and alerts when it is first listed one at a time", async () => {
     const db = await seededDb();
-    assert.equal(saveWatch({ db, houseId: HOUSE, itemId: 424242, direction: "below", threshold: 1 }), null);
+    const watch = saveWatch({ db, houseId: HOUSE, itemId: 424242, direction: "below", threshold: ANY_PRICE });
+    assert.deepEqual([watch?.currentMin, watch?.triggeredAt], [null, null]);
+    assert.equal(db.prepare("SELECT status FROM items WHERE item_id = 424242").pluck().get(), "pending");
+
+    assert.equal(await snapshot(db, T0 + HOUR, [listing(STONE, 5000)], [[424242, 5_000_000], [424242, 4_500_000]]), 1);
+    assert.equal(listAlerts(db, HOUSE)[0]?.price, 4_500_000);
+  });
+
+  it("treats a watched item that turns up as a commodity as one", async () => {
+    const db = await seededDb();
+    saveWatch({ db, houseId: HOUSE, itemId: 424242, direction: "below", threshold: 100 });
+    assert.equal(await snapshot(db, T0 + HOUR, [listing(424242, 90)]), 1);
+    assert.equal(db.prepare("SELECT kind FROM items WHERE item_id = 424242").pluck().get(), "commodity");
   });
 });
 
@@ -196,6 +221,10 @@ describe("Discord messages", () => {
     assert.equal(
       alertLine({ ...alert, direction: "above", name: null }, "https://example.test"),
       "📈 [**Item #12365**](<https://example.test/item/12365>) is up to **38s 20c** (alert: 40s or more)",
+    );
+    assert.equal(
+      alertLine({ ...alert, name: "Plans: Titanic Leggings", threshold: ANY_PRICE, price: 4_500_000 }),
+      "🔔 **Plans: Titanic Leggings** is on the auction house for **450g**",
     );
   });
 });
@@ -344,8 +373,6 @@ describe("the watchlist API", () => {
       ];
       for (const body of bad) assert.equal((await call("POST", "/api/watchlist", body)).status, 400, JSON.stringify(body));
 
-      const unknown = await call("POST", "/api/watchlist", { itemId: 424242, direction: "below", threshold: 100 });
-      assert.equal(unknown.status, 404);
     });
   });
 

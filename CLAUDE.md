@@ -29,7 +29,7 @@ Server modules: `collector`/`job`/`scheduler` (fetch and store snapshots),
 ## Commands
 
 ```bash
-cd server && npm test          # node:test via tsx; 286 tests
+cd server && npm test          # node:test via tsx; 287 tests
 cd server && npx tsc --noEmit
 cd web && npm run build        # tsc -b && vite build
 cd web && npm run lint         # oxlint; a few known warnings
@@ -102,7 +102,7 @@ Prices are whole copper; times are Unix seconds.
 | Levelling | cheapest 1-300 route per profession | `levelling.ts` |
 | Record | how Deals and Resets picks turned out a day later (only picks a day old are listed) | `record.ts` |
 | Nodes | gold per hour by zone (runs of visits with no gap over 15 minutes; `zoneRates`); what to list each looted item at, its price change over a week (`trend.ts`), its dearest hours, and whether crafting it pays more (`sell.ts`: prices past the cheap units that usually sell within the hour, at most 10% above the cheapest; crafts from `findCrafts` for every profession, stackable products only; a tick box limits them to the saved character, off by default); and per node type: how often each item drops (with a 95% Wilson range), average per visit, and value per visit at the cheapest listing after the AH cut. Upload button for `NodeLog.lua` | `nodes.ts`, `savedVariables.ts`, `sell.ts` |
-| Watchlist | price rules and per-tab alerts, sent through Discord | `watchlist.ts`, `tabAlerts.ts`, `notify.ts` |
+| Watchlist | price rules and per-tab alerts, sent through Discord. A rule can be for an item never seen (it is queued for a name lookup) and checks single listings too; "below" at the top threshold (`ANY_PRICE`) means "tell me when it is listed" | `watchlist.ts`, `tabAlerts.ts`, `notify.ts` |
 
 The header groups the tabs: Buy now (Deals, Vendor, Record),
 Professions (Crafts, Levelling, Favor, Nodes), then Items, Watchlist and

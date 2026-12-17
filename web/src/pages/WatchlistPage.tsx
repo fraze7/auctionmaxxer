@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import type { Watch, WatchAlert } from '../api.ts'
+import { ANY_PRICE, type Watch, type WatchAlert } from '../api.ts'
 import { DataTable, type Column } from '../components/DataTable.tsx'
 import { ItemName } from '../components/ItemName.tsx'
 import { PriceTag } from '../components/PriceTag.tsx'
@@ -60,7 +60,7 @@ const ALERT_COLUMNS: Column<WatchAlert>[] = [
     header: 'What happened',
     render: (a) => (
       <span>
-        {a.direction === 'below' ? 'Dropped to ' : 'Rose to '}
+        {a.threshold >= ANY_PRICE ? 'Listed at ' : a.direction === 'below' ? 'Dropped to ' : 'Rose to '}
         <PriceTag copper={a.price} />
         <span className="text-zinc-500">
           {' '}
@@ -143,6 +143,7 @@ export function WatchlistPage() {
 // How far the current price is from the alert price.
 function Gap({ watch }: { watch: Watch }) {
   if (watch.currentMin === null) return <span className="text-zinc-600">-</span>
+  if (watch.threshold >= ANY_PRICE) return <span className="text-amber-300">listed</span>
   const percent = Math.round(((watch.currentMin - watch.threshold) / watch.threshold) * 100)
   if (percent === 0) return <span className="text-zinc-300">at the price</span>
   return (

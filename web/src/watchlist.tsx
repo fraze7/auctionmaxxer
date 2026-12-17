@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { watchApi, type Direction, type Watch } from './api.ts'
+import { ANY_PRICE, watchApi, type Direction, type Watch } from './api.ts'
 import { PriceTag } from './components/PriceTag.tsx'
 import { toCoins } from './format.ts'
 
@@ -31,6 +31,7 @@ export function useRemoveWatch() {
 }
 
 export function RuleText({ direction, threshold }: { direction: Direction; threshold: number }) {
+  if (direction === 'below' && threshold >= ANY_PRICE) return <span className="whitespace-nowrap">listed at any price</span>
   return (
     <span className="whitespace-nowrap">
       <PriceTag copper={threshold} /> {direction === 'below' ? 'or less' : 'or more'}

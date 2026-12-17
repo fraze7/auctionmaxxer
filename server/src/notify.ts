@@ -1,5 +1,6 @@
 import type { Db } from "./db.js";
 import type { TabKind } from "./tabAlerts.js";
+import { ANY_PRICE } from "./watchlist.js";
 
 // Sends unsent watchlist and tab alerts to Discord through a webhook.
 // The webhook address is a secret: it lives only in .env and is never logged.
@@ -61,6 +62,9 @@ export function itemLink(itemId: number, name: string | null, siteUrl?: string):
 
 export function alertLine(alert: PendingAlert, siteUrl?: string): string {
   const item = itemLink(alert.itemId, alert.name, siteUrl);
+  if (alert.direction === "below" && alert.threshold >= ANY_PRICE) {
+    return `🔔 ${item} is on the auction house for **${formatCopper(alert.price)}**`;
+  }
   return alert.direction === "below"
     ? `📉 ${item} is down to **${formatCopper(alert.price)}** (alert: ${formatCopper(alert.threshold)} or less)`
     : `📈 ${item} is up to **${formatCopper(alert.price)}** (alert: ${formatCopper(alert.threshold)} or more)`;

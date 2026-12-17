@@ -16,7 +16,7 @@ import { findResets } from "./resets.js";
 import { loadSettings } from "./settings.js";
 import { deleteTabRule, listTabAlerts, listTabRules, saveTabRule, TAB_KINDS } from "./tabAlerts.js";
 import { findVendorDeals } from "./vendor.js";
-import { deleteWatch, listAlerts, listWatches, saveWatch } from "./watchlist.js";
+import { ANY_PRICE, deleteWatch, listAlerts, listWatches, saveWatch } from "./watchlist.js";
 
 // The HTTP API the web app reads from. It only reads our own database.
 // JSON is camelCase; prices are integer copper; times are Unix seconds.
@@ -100,7 +100,7 @@ const WatchlistQuery = z.object({ house: houseParam });
 const WatchBody = z.object({
   itemId: z.number().int().positive(),
   direction: z.enum(["below", "above"]),
-  threshold: z.number().int().min(1).max(10_000_000_000), // copper; up to 1,000,000g
+  threshold: z.number().int().min(1).max(ANY_PRICE), // copper; up to 1,000,000g
   house: z.number().int().positive().optional(),
 });
 

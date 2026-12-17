@@ -320,6 +320,9 @@ async function send<T>(method: 'POST' | 'DELETE', path: string, body?: unknown):
   return result as T
 }
 
+// The highest threshold allowed; "below" it means "listed at any price" (server/src/watchlist.ts).
+export const ANY_PRICE = 10_000_000_000
+
 export const watchApi = {
   list: () => get<Watchlist>('/api/watchlist'),
   save: (rule: { itemId: number; direction: Direction; threshold: number }) =>

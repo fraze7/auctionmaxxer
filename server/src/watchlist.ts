@@ -8,6 +8,9 @@ import type { Db } from "./db.js";
 
 export type Direction = "below" | "above";
 
+// The highest threshold allowed; "below" it means "listed at any price".
+export const ANY_PRICE = 10_000_000_000;
+
 export interface Watch {
   id: number;
   itemId: number;
@@ -52,16 +55,19 @@ export function isPast(direction: Direction, threshold: number, price: number): 
   return direction === "below" ? price <= threshold : price >= threshold;
 }
 
-// Each rule with its item's name and current min price.
+// Each rule with its item's name and current min price (cheapest buyout for
+// items sold one at a time).
 export function listWatches(db: Db, houseId: number): Watch[] {
   const snapshot = latestSnapshot(db, houseId);
   return db
     .prepare<{ houseId: number; snapshotId: number }, Watch>(`
       SELECT w.id, w.item_id AS itemId, i.name, i.quality, w.direction, w.threshold,
-             w.created_at AS createdAt, w.triggered_at AS triggeredAt, p.min_price AS currentMin
+             w.created_at AS createdAt, w.triggered_at AS triggeredAt,
+             COALESCE(p.min_price, s.min_buyout) AS currentMin
       FROM watches w
       JOIN items i ON i.item_id = w.item_id
       LEFT JOIN commodity_prices p ON p.item_id = w.item_id AND p.snapshot_id = @snapshotId
+      LEFT JOIN item_prices s ON s.item_id = w.item_id AND s.snapshot_id = @snapshotId
       WHERE w.house_id = @houseId
       ORDER BY i.name IS NULL, i.name COLLATE NOCASE, w.item_id, w.direction DESC
     `)
@@ -78,13 +84,13 @@ export interface SaveWatchOptions {
 }
 
 // Adds a rule, or updates the threshold of the existing one (upsert). An updated
-// rule is re-judged from scratch. Returns null for an item never seen.
+// rule is re-judged from scratch. An item never seen on the auction house is
+// queued for a name lookup, as sold one at a time until it shows up.
 export function saveWatch(options: SaveWatchOptions): Watch | null {
   const { db, houseId, itemId, direction, threshold } = options;
   const now = (options.now ?? unixNow)();
 
-  const known = db.prepare<[number], { n: number }>("SELECT COUNT(*) AS n FROM items WHERE item_id = ?").get(itemId);
-  if (!known?.n) return null;
+  db.prepare("INSERT OR IGNORE INTO items (item_id, first_seen, kind) VALUES (?, ?, 'single')").run(itemId, now);
 
   db.prepare(`
     INSERT INTO watches (house_id, item_id, direction, threshold, created_at)

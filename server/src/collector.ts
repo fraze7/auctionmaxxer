@@ -68,8 +68,11 @@ export async function collectOnce(options: CollectOptions): Promise<CollectResul
       INSERT INTO price_levels (snapshot_id, item_id, level, unit_price, quantity)
       VALUES (?, ?, ?, ?, ?)
     `);
-    // OR IGNORE: known items keep their row; new ones are queued as 'pending'.
-    const queueItem = db.prepare("INSERT OR IGNORE INTO items (item_id, first_seen) VALUES (?, ?)");
+    // New items are queued as 'pending'. One seen only one at a time until now
+    // (or watched before it was ever seen) is a commodity after all.
+    const queueItem = db.prepare(
+      "INSERT INTO items (item_id, first_seen) VALUES (?, ?) ON CONFLICT (item_id) DO UPDATE SET kind = 'commodity' WHERE kind = 'single'",
+    );
 
     // One transaction per snapshot: all or nothing, and much faster.
     const snapshotId = db.transaction(() => {
