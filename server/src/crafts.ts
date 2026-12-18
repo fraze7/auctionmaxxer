@@ -37,11 +37,12 @@ export interface CraftMaterial {
 
 // Where the recipe comes from; a bought one carries its auction price.
 export interface CraftRecipe {
-  source: "trainer" | "vendor" | "bought" | "device";
+  source: "trainer" | "vendor" | "bought" | "device" | "drop";
   itemId: number | null; // the recipe item, when seen on the auction house, or the device
   price: number | null; // cheapest listing now; null = none listed
   listed: number;
   device?: string; // name of the item used to make it
+  dropsIn?: string; // where a plan that binds on pickup drops
 }
 
 export interface Craft {
@@ -204,6 +205,7 @@ export function findCrafts(
         price: recipeItem?.price ?? null,
         listed: recipeItem?.listed ?? 0,
         ...(recipe.device && { device: recipe.device.name }),
+        ...(recipe.dropsIn && { dropsIn: recipe.dropsIn }),
       };
       const product = prices.get(recipe.makes.itemId);
       const gear = product ? undefined : gearOf.get({ itemId: recipe.makes.itemId, snapshotId: snapshot.id });

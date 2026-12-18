@@ -20,8 +20,9 @@ export interface Recipe {
   reagents: Array<{ itemId: number; quantity: number }>;
   plan?: boolean; // taught by a bought plan, not a trainer
   // Where the recipe comes from (catalogue.ts); unset in hand-written test data.
-  source?: "trainer" | "vendor" | "bought" | "device";
+  source?: "trainer" | "vendor" | "bought" | "device" | "drop";
   device?: { itemId: number; name: string }; // the item used to make it, for a "device" recipe
+  dropsIn?: string; // where a "drop" recipe's plan drops
 }
 
 export interface Profession {

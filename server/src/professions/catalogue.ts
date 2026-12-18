@@ -42,6 +42,12 @@ const DEVICE_RECIPES: Record<string, Recipe[]> = {
   ],
 };
 
+// Plans that bind on pickup, so never on the auction house: where they drop
+// (from the owner, 18 Dec 2026).
+const DROPPED_PLANS: Record<number, string> = {
+  22757: "Barrow Deeps, Hyjal", // Elemental Sharpening Stone
+};
+
 export function catalogueRecipes(professionId: string): Recipe[] {
   return [...listedRecipes(professionId), ...(DEVICE_RECIPES[professionId] ?? [])];
 }
@@ -55,7 +61,8 @@ function listedRecipes(professionId: string): Recipe[] {
     grey,
     makes: { itemId, quantity },
     reagents: reagents.map(([id, count]) => ({ itemId: id, quantity: count })),
-    source: SOURCES[source],
+    source: DROPPED_PLANS[spellId] ? "drop" : SOURCES[source],
+    ...(DROPPED_PLANS[spellId] && { dropsIn: DROPPED_PLANS[spellId] }),
   }));
 }
 

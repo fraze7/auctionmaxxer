@@ -137,7 +137,8 @@ export function CraftsPage() {
             Recipe says where the recipe comes from: a trainer, a vendor, or another player (with its cheapest
             listing now, and how many crafts it takes to pay for itself). Recipes sold by other players are only
             listed once seen on the auction house. Vendor and bought recipes are not checked for reputation, and
-            specialisation recipes are left out. Refined Deeprock Salt needs a Salt Shaker, which engineers make.
+            specialisation recipes are left out. Refined Deeprock Salt needs a Salt Shaker, which engineers make. Plans that bind on pickup
+            say where they drop.
             Transmutes, Mooncloth, Cured Rugged Hide and Refined Deeprock Salt have a cooldown, so they count as one
             craft.
             &ldquo;Sells&rdquo; is a rough estimate from cheap listings disappearing between hourly snapshots: fast is
@@ -313,6 +314,13 @@ function RecipeCell({ craft }: { craft: Craft }) {
       >
         Needs a {craft.recipe.device}
       </a>
+    )
+  if (source === 'drop')
+    return (
+      <span className="whitespace-nowrap text-zinc-400">
+        Drop, binds on pickup
+        <span className="block text-xs text-zinc-500">{craft.recipe.dropsIn}</span>
+      </span>
     )
   if (source !== 'bought') return <span className="text-zinc-400">{source === 'trainer' ? 'Trainer' : 'Vendor'}</span>
   const payback = price !== null && craft.profit > 0 ? Math.ceil(price / craft.profit) : null

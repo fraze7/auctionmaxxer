@@ -423,9 +423,10 @@ export interface Craft {
   soldPerDay: number | null // estimate for the product; null = too little history
   trend: number | null // change in the product's price over a week; null = too little history
   recipe: {
-    source: 'trainer' | 'vendor' | 'bought' | 'device' // bought = from another player, on the auction house
+    source: 'trainer' | 'vendor' | 'bought' | 'device' | 'drop' // bought = from another player, on the auction house; drop = binds on pickup
     itemId: number | null // the recipe item, when seen on the auction house, or the device
     device?: string // name of the item used to make it
+    dropsIn?: string // where a plan that binds on pickup drops
     price: number | null // cheapest listing now; null = none listed
     listed: number
   }

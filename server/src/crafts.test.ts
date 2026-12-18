@@ -69,6 +69,16 @@ describe("findCrafts", () => {
     assert.equal(salt?.cost, 368);
   });
 
+  it("includes a recipe whose plan binds on pickup, with where it drops", async () => {
+    const blacksmithing = CRAFT_PROFESSIONS.filter((p) => p.id === "blacksmithing");
+    const db = await dbWith([[7067, 10_000, 100], [12365, 1000, 100], [18262, 50_000, 100]]);
+    const stone = findCrafts(db, 113, blacksmithing, 0.05).crafts.find((craft) => craft.spellId === 22757);
+    assert.deepEqual(
+      [stone?.productId, stone?.skill, stone?.cost, stone?.recipe.source, stone?.recipe.dropsIn],
+      [18262, 300, 23_000, "drop", "Barrow Deeps, Hyjal"],
+    );
+  });
+
   it("buys a material that only a cooldown craft makes", async () => {
     const tailor: Profession = {
       ...TEST,

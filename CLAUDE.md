@@ -29,7 +29,7 @@ Server modules: `collector`/`job`/`scheduler` (fetch and store snapshots),
 ## Commands
 
 ```bash
-cd server && npm test          # node:test via tsx; 287 tests
+cd server && npm test          # node:test via tsx; 288 tests
 cd server && npx tsc --noEmit
 cd web && npm run build        # tsc -b && vite build
 cd web && npm run lint         # oxlint; a few known warnings
@@ -182,7 +182,10 @@ auction house, matched by name (`recipeKey` in `plans.ts`). Cooldown crafts
 never priced as "made" materials. Recipes made by using an item are not on
 Wowhead's lists, so `DEVICE_RECIPES` in `catalogue.ts` adds them by hand
 (source `device`): Refined Deeprock Salt from the Salt Shaker, which needs
-Leatherworking 250. To rebuild the file, save
+Leatherworking 250. Plans that bind on pickup are never listed, so
+`DROPPED_PLANS` in `catalogue.ts` marks them by spell ID (source `drop`,
+with where they drop, from the owner): Elemental Sharpening Stone (Barrow
+Deeps, Hyjal; 18 Dec 2026). To rebuild the file, save
 each list page's `listviewspells` as JSON (the browser pane cannot `fetch`
 to localhost from Wowhead, but a form POST to a local receiver works) and
 convert it.
